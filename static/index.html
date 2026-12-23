@@ -653,19 +653,32 @@
   .live-btn {
     border: 0;
     min-height: 36px;
+    min-width: 58px;
     padding: 0 11px;
     border-radius: 999px;
     background: var(--fill);
     color: var(--text);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
     cursor: pointer;
     flex-shrink: 0;
-    transition: transform 120ms ease-out, opacity 120ms ease-out;
+    transition: transform 120ms ease-out, opacity 120ms ease-out, background 150ms ease-out;
+  }
+  .live-btn.is-open { background: rgba(34, 134, 245, 0.14); color: #0B5FCC; }
+  .live-btn.is-confirm { background: rgba(24, 158, 92, 0.16); color: #127042; }
+  .live-btn.is-full { background: rgba(220, 53, 69, 0.14); color: #B42334; }
+  .live-btn.is-warn { background: rgba(224, 140, 0, 0.16); color: #995C00; }
+  .live-btn.is-muted { background: var(--fill); color: var(--quiet); }
+  @media (prefers-color-scheme: dark) {
+    .live-btn.is-open { background: rgba(88, 166, 255, 0.22); color: #8AC0FF; }
+    .live-btn.is-confirm { background: rgba(63, 185, 114, 0.22); color: #7EE0A5; }
+    .live-btn.is-full { background: rgba(248, 81, 73, 0.22); color: #FF9490; }
+    .live-btn.is-warn { background: rgba(240, 173, 78, 0.22); color: #FFD082; }
   }
   .live-btn:active { transform: scale(.95); }
-  .live-btn:disabled { opacity: 0.55; cursor: default; }
+  .live-btn:disabled { opacity: 0.65; cursor: default; }
   .live-result {
     margin-top: 4px;
     font-size: 12px;
@@ -810,7 +823,7 @@
       </div>
       <div class="date-bar">
         <input class="date-input" id="liveDate" type="date" aria-label="출조 날짜">
-        <button class="batch-btn" id="btnBatchLive">상위 6척 조회</button>
+        <button class="batch-btn" id="btnBatchLive">다시 조회</button>
       </div>
       <div class="chips" id="quickDateChips">
         <button class="chip" data-qdate="today" aria-pressed="true">오늘</button>
@@ -1206,40 +1219,98 @@
     }
   }
 
-  async function queryBatchTop() {
-    const list = getFilteredShips().filter(v => v.u).slice(0, 6);
-    if (!list.length) return;
-    const btn = document.getElementById('btnBatchLive');
-    btn.disabled = true;
-    btn.textContent = '조회 중...';
-    list.forEach(v => { liveLoading[`${liveDate}|${v.n}`] = true; });
-    renderShips(false);
-    try {
-      const resp = await fetch('api/live_batch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          date: liveDate,
-          items: list.map(v => ({ n: v.n, url: v.u, platform: v.p, ship: v.s }))
-        })
-      });
-      const data = await resp.json();
-      const results = data.results || {};
-      list.forEach(v => {
-        const k = `${liveDate}|${v.n}`;
-        if (results[v.n]) liveCache[k] = results[v.n];
-        else liveCache[k] = { ok: false, error: '응답 없음' };
-      });
-    } catch {
-      list.forEach(v => {
-        liveCache[`${liveDate}|${v.n}`] = { ok: false, error: '조회 실패' };
-      });
-    } finally {
-      list.forEach(v => { delete liveLoading[`${liveDate}|${v.n}`]; });
-      btn.disabled = false;
-      btn.textContent = '상위 6척 조회';
-      renderShips(false);
+  function liveBtnInfo(v) {
+    const k = `${liveDate}|${v.n}`;
+    if (liveLoading[k]) return { text: '조회중', cls: 'is-muted', disabled: true };
+    if (!v.u) return { text: '링크없음', cls: 'is-muted', disabled: true };
+    const res = liveCache[k];
+    if (!res) return { text: '잔여석', cls: '', disabled: false };
+    if (!res.ok) return { text: '오류', cls: 'is-full', disabled: false };
+    const m = res.matched;
+    if (!m) {
+      const st = res.status || '일정 없음';
+      return { text: st === '일정 없음' ? '없음' : st.slice(0, 4), cls: 'is-muted', disabled: false };
     }
+    if (m.remain != null && m.remain > 0) {
+      return { text: `${m.remain}석`, cls: m.status === '출항확정' ? 'is-confirm' : 'is-open', disabled: false };
+    }
+    if (m.remain === 0 || m.status === '마감') return { text: '마감', cls: 'is-full', disabled: false };
+    if (m.status === '기상악화') return { text: '기상', cls: 'is-full', disabled: false };
+    if (m.status === '휴항/점검') return { text: '휴항', cls: 'is-warn', disabled: false };
+    if (m.status === '대기') return { text: '대기', cls: 'is-warn', disabled: false };
+    if (m.status === '출항확정') return { text: '확정', cls: 'is-confirm', disabled: false };
+    return { text: '확인', cls: 'is-muted', disabled: false };
+  }
+
+  let autoLiveTimer = null;
+  let autoLiveGen = 0;
+
+  function scheduleAutoLive() {
+    clearTimeout(autoLiveTimer);
+    autoLiveTimer = setTimeout(() => {
+      const view = document.getElementById('view-ships');
+      if (!view || !view.classList.contains('active')) return;
+      runAutoLive();
+    }, 180);
+  }
+
+  async function runAutoLive(forceAll) {
+    const myGen = ++autoLiveGen;
+    const reqDate = liveDate;
+    const maxCount = Math.min(shipLimit, 12);
+    const candidates = getFilteredShips().filter(v => v.u).slice(0, maxCount);
+    const targets = forceAll
+      ? candidates
+      : candidates.filter(v => !liveCache[`${reqDate}|${v.n}`] && !liveLoading[`${reqDate}|${v.n}`]);
+    if (!targets.length) return;
+
+    const btn = document.getElementById('btnBatchLive');
+    if (btn) { btn.disabled = true; btn.textContent = '조회 중...'; }
+
+    try {
+      for (let i = 0; i < targets.length; i += 6) {
+        if (myGen !== autoLiveGen || reqDate !== liveDate) break;
+        const chunk = targets.slice(i, i + 6);
+        chunk.forEach(v => { liveLoading[`${reqDate}|${v.n}`] = true; });
+        renderShips(false, true);
+        try {
+          const resp = await fetch('api/live_batch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              date: reqDate,
+              items: chunk.map(v => ({ n: v.n, url: v.u, platform: v.p, ship: v.s }))
+            })
+          });
+          const data = await resp.json();
+          const results = data.results || {};
+          chunk.forEach(v => {
+            const k = `${reqDate}|${v.n}`;
+            liveCache[k] = results[v.n] || { ok: false, error: '응답 없음' };
+          });
+        } catch {
+          chunk.forEach(v => {
+            liveCache[`${reqDate}|${v.n}`] = { ok: false, error: '조회 실패' };
+          });
+        } finally {
+          chunk.forEach(v => { delete liveLoading[`${reqDate}|${v.n}`]; });
+          if (myGen === autoLiveGen && reqDate === liveDate) renderShips(false, true);
+        }
+      }
+    } finally {
+      if (myGen === autoLiveGen && btn) {
+        btn.disabled = false;
+        btn.textContent = '다시 조회';
+      }
+    }
+  }
+
+  async function queryBatchTop() {
+    const reqDate = liveDate;
+    getFilteredShips().filter(v => v.u).slice(0, Math.min(shipLimit, 12)).forEach(v => {
+      delete liveCache[`${reqDate}|${v.n}`];
+    });
+    await runAutoLive(true);
   }
 
   function getFilteredShips() {
@@ -1257,7 +1328,7 @@
     });
   }
 
-  function renderShips(resetLimit) {
+  function renderShips(resetLimit, skipAuto) {
     if (resetLimit) shipLimit = 40;
     const filtered = getFilteredShips();
     document.getElementById('shipsShownCount').textContent = `${filtered.length.toLocaleString()}척`;
@@ -1270,8 +1341,7 @@
     }
     list.innerHTML = slice.map(v => {
       const fav = isFavShip(v.n);
-      const k = `${liveDate}|${v.n}`;
-      const busy = !!liveLoading[k];
+      const b = liveBtnInfo(v);
       return `
         <div class="ship-wrap">
           <button class="row" data-open-ship="${esc(v.n)}">
@@ -1284,7 +1354,7 @@
               ${liveSummaryHTML(v)}
             </div>
           </button>
-          <button class="live-btn" data-check-live="${esc(v.n)}" ${busy ? 'disabled' : ''}>${busy ? '조회중' : '잔여석'}</button>
+          <button class="live-btn ${b.cls}" data-check-live="${esc(v.n)}" ${b.disabled ? 'disabled' : ''}>${esc(b.text)}</button>
           <button class="fav-btn ${fav ? 'on' : ''}" data-fav-ship="${esc(v.n)}" aria-label="찜하기">
             <svg class="glyph"><use href="#glyph-star"></use></svg>
           </button>
@@ -1298,6 +1368,7 @@
     } else {
       btnMore.style.display = 'none';
     }
+    if (!skipAuto) scheduleAutoLive();
   }
 
   // Sheet modal
@@ -1357,6 +1428,7 @@
     document.getElementById('view-' + tab).classList.add('active');
     try { sessionStorage.setItem('active_tab', tab); } catch {}
     window.scrollTo(0, 0);
+    if (tab === 'ships') scheduleAutoLive();
   }
   document.querySelectorAll('.tab-btn').forEach(b => {
     b.addEventListener('click', () => switchTab(b.dataset.tab));
