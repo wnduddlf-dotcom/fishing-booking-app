@@ -1322,21 +1322,25 @@
   async function runAutoLive(forceAll) {
     const myGen = ++autoLiveGen;
     const reqDate = liveDate;
-    const maxCount = shipSpecies !== '전체' ? 60 : Math.min(shipLimit, 24);
+    const maxCount = shipSpecies !== '전체' ? 300 : Math.max(shipLimit, 40);
     const btn = document.getElementById('btnBatchLive');
     let scanned = 0;
 
     try {
       while (myGen === autoLiveGen && reqDate === liveDate && scanned < maxCount) {
         const filteredNow = getFilteredShips().filter(v => v.u);
+        const totalPool = shipSpecies !== '전체'
+          ? Math.min(filteredNow.length, maxCount)
+          : Math.min(shipLimit, filteredNow.length);
+        const targetList = filteredNow.slice(0, shipSpecies !== '전체' ? maxCount : shipLimit);
         const pending = forceAll && scanned === 0
-          ? filteredNow.slice(0, 6)
-          : filteredNow.filter(v => !liveCache[`${reqDate}|${v.n}`] && !liveLoading[`${reqDate}|${v.n}`]).slice(0, 6);
+          ? targetList.slice(0, 6)
+          : targetList.filter(v => !liveCache[`${reqDate}|${v.n}`] && !liveLoading[`${reqDate}|${v.n}`]).slice(0, 6);
         if (!pending.length) break;
 
         if (btn) {
           btn.disabled = true;
-          btn.textContent = shipSpecies !== '전체' ? `조회 ${scanned}/${maxCount}` : '조회 중...';
+          btn.textContent = `조회 ${scanned}/${totalPool}`;
         }
         pending.forEach(v => { liveLoading[`${reqDate}|${v.n}`] = true; });
         renderShips(false, true);
@@ -1364,14 +1368,6 @@
           scanned += pending.length;
           if (myGen === autoLiveGen && reqDate === liveDate) renderShips(false, true);
         }
-        // If user already picked a species and we found plenty of matching ships (>= 15), stop early to keep it fast
-        if (shipSpecies !== '전체') {
-          const matchedSoFar = getFilteredShips().filter(v => {
-            const r = liveCache[`${reqDate}|${v.n}`];
-            return r && r.ok && r.matched;
-          }).length;
-          if (matchedSoFar >= 15) break;
-        }
       }
     } finally {
       if (myGen === autoLiveGen && btn) {
@@ -1383,7 +1379,7 @@
 
   async function queryBatchTop() {
     const reqDate = liveDate;
-    const maxCount = shipSpecies !== '전체' ? 60 : Math.min(shipLimit, 24);
+    const maxCount = shipSpecies !== '전체' ? 300 : Math.max(shipLimit, 40);
     getFilteredShips().filter(v => v.u).slice(0, maxCount).forEach(v => {
       delete liveCache[`${reqDate}|${v.n}`];
     });
