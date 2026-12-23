@@ -1,0 +1,1579 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>선상낚시 예약</title>
+<meta name="theme-color" content="#103470">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<style>
+  :root {
+    --ground: #F6F7F9;
+    --card: #FFFFFF;
+    --fill: #F1F3F5;
+    --text: #111214;
+    --quiet: #5F656E;
+    --faint: #8F96A0;
+    --key: #111214;
+    --on-key: #FFFFFF;
+    --green: #0B7A43;
+    --green-bg: rgba(11, 122, 67, 0.11);
+    --amber: #A15A00;
+    --amber-bg: rgba(217, 130, 0, 0.14);
+    --red: #C22A2A;
+    --red-bg: rgba(194, 42, 42, 0.11);
+    --accent: #0A66C2;
+    --accent-bg: rgba(10, 102, 194, 0.11);
+    --shadow-float: 0 8px 28px rgba(0, 0, 0, 0.16);
+    --r-card: 20px;
+    --r-inner: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #101114;
+      --card: #1B1D22;
+      --fill: rgba(255, 255, 255, 0.08);
+      --text: #F4F5F7;
+      --quiet: #B4B9C3;
+      --faint: #7E8490;
+      --key: #F4F5F7;
+      --on-key: #111214;
+      --green: #4ADE80;
+      --green-bg: rgba(74, 222, 128, 0.14);
+      --amber: #FBBF24;
+      --amber-bg: rgba(251, 191, 36, 0.16);
+      --red: #F87171;
+      --red-bg: rgba(248, 113, 113, 0.16);
+      --accent: #60A5FA;
+      --accent-bg: rgba(96, 165, 250, 0.16);
+      --shadow-float: 0 12px 36px rgba(0, 0, 0, 0.48);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--ground);
+    color: var(--text);
+    font-family: Pretendard, system-ui, -apple-system, sans-serif;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, input, select, a {
+    font-family: inherit;
+    color: inherit;
+  }
+  .glyph {
+    width: 20px;
+    height: 20px;
+    display: inline-block;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .app {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 16px 16px calc(92px + env(safe-area-inset-bottom));
+    min-width: 0;
+  }
+
+  /* Header */
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .top-title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .top-title img {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+  }
+  .top-sub {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--quiet);
+  }
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--fill);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 120ms ease-out;
+  }
+  .icon-btn:active { transform: scale(.94); }
+
+  /* Tabs / Nav */
+  .tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    background: var(--card);
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    .tabbar { box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.35); }
+  }
+  .tabbar-inner {
+    width: 100%;
+    max-width: 560px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .tab-btn {
+    border: 0;
+    background: transparent;
+    color: var(--quiet);
+    min-height: 48px;
+    border-radius: 14px;
+    padding: 6px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 120ms ease-out, background 150ms ease-out, color 150ms ease-out;
+  }
+  .tab-btn:active { transform: scale(.96); }
+  .tab-btn[aria-selected="true"] {
+    background: var(--fill);
+    color: var(--text);
+  }
+
+  /* Views */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* Hero card (the ONE backdrop card) */
+  .hero {
+    background: linear-gradient(135deg, #0D2D62 0%, #16509E 55%, #0F3E82 100%);
+    color: #FFFFFF;
+    border-radius: var(--r-card);
+    padding: 20px;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+  .hero-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    color: #FFFFFF;
+  }
+  .hero-dday {
+    font-size: 36px;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    margin: 12px 0 4px;
+  }
+  .hero-dday span {
+    font-size: 18px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.78);
+    margin-left: 8px;
+    letter-spacing: -0.01em;
+  }
+  .hero-desc {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.82);
+  }
+  .hero-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+  .hero-btn {
+    border: 0;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 120ms ease-out;
+  }
+  .hero-btn:active { transform: scale(.97); }
+  .hero-btn.primary { background: #FFFFFF; color: #111214; }
+  .hero-btn.ghost { background: rgba(255, 255, 255, 0.16); color: #FFFFFF; }
+
+  /* Card & List */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  @media (min-width: 720px) {
+    .grid-2 { grid-template-columns: 1fr 1fr; align-items: start; }
+  }
+  .card {
+    background: var(--card);
+    border-radius: var(--r-card);
+    padding: 16px;
+    margin-bottom: 14px;
+    min-width: 0;
+  }
+  .card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .card-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .card-meta {
+    font-size: 12px;
+    color: var(--quiet);
+  }
+
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .row {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    padding: 12px 10px;
+    margin: 0 -10px;
+    width: calc(100% + 20px);
+    border-radius: var(--r-inner);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: left;
+    min-height: 52px;
+    cursor: pointer;
+    transition: transform 120ms ease-out, background 150ms ease-out;
+  }
+  .row:hover { background: var(--fill); }
+  .row:active { transform: scale(.985); background: var(--fill); }
+  .row-main {
+    min-width: 0;
+    flex: 1;
+  }
+  .row-title {
+    font-size: 15px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .row-sub {
+    margin-top: 3px;
+    font-size: 13px;
+    color: var(--quiet);
+    line-height: 1.35;
+  }
+  .row-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  /* Tags */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .tag.green { background: var(--green-bg); color: var(--green); }
+  .tag.amber { background: var(--amber-bg); color: var(--amber); }
+  .tag.red { background: var(--red-bg); color: var(--red); }
+  .tag.blue { background: var(--accent-bg); color: var(--accent); }
+  .tag.neutral { background: var(--fill); color: var(--quiet); }
+
+  /* Search & Chips */
+  .search-wrap {
+    position: relative;
+    margin-bottom: 10px;
+  }
+  .search-wrap .glyph {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--quiet);
+    pointer-events: none;
+  }
+  .search-input {
+    width: 100%;
+    min-height: 46px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--fill);
+    padding: 0 42px 0 42px;
+    font-size: 15px;
+    outline: none;
+  }
+  .search-input::placeholder { color: var(--faint); }
+  .search-input:focus { box-shadow: 0 0 0 2px var(--key); }
+  .search-clear {
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 38px;
+    height: 38px;
+    border: 0;
+    background: transparent;
+    color: var(--quiet);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .search-clear.show { display: inline-flex; }
+
+  .chips {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    margin-bottom: 8px;
+    scrollbar-width: none;
+    min-width: 0;
+  }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    border: 0;
+    min-height: 38px;
+    padding: 0 13px;
+    border-radius: 999px;
+    background: var(--fill);
+    color: var(--quiet);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 120ms ease-out, background 150ms ease-out, color 150ms ease-out;
+  }
+  .chip:active { transform: scale(.96); }
+  .chip[aria-pressed="true"] {
+    background: var(--key);
+    color: var(--on-key);
+  }
+
+  /* Fav toggle inside row */
+  .fav-btn {
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--faint);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 120ms ease-out, color 150ms ease-out;
+  }
+  .fav-btn:active { transform: scale(.9); }
+  .fav-btn.on { color: #EAB308; }
+  .fav-btn.on .glyph { fill: #EAB308; stroke: #EAB308; }
+
+  .load-more {
+    width: 100%;
+    min-height: 46px;
+    margin-top: 10px;
+    border: 0;
+    border-radius: var(--r-inner);
+    background: var(--fill);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 120ms ease-out;
+  }
+  .load-more:active { transform: scale(.98); }
+
+  .empty {
+    text-align: center;
+    padding: 28px 12px;
+    color: var(--quiet);
+    font-size: 14px;
+  }
+
+  /* Stat strip */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .stat {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 12px 10px;
+    text-align: center;
+  }
+  .stat-num {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .stat-label {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--quiet);
+  }
+
+  /* Bottom Sheet */
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(0, 0, 0, 0.45);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 16px 12px calc(16px + env(safe-area-inset-bottom));
+  }
+  .backdrop.open { display: flex; }
+  @media (min-width: 640px) {
+    .backdrop { align-items: center; }
+  }
+  .sheet {
+    width: 100%;
+    max-width: 480px;
+    max-height: 82vh;
+    overflow-y: auto;
+    background: var(--card);
+    border-radius: 24px;
+    padding: 20px;
+    box-shadow: var(--shadow-float);
+  }
+  .sheet-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .sheet-title {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+  }
+  .sheet-sub {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--quiet);
+  }
+  .facts {
+    background: var(--fill);
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .fact-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--quiet);
+    margin-bottom: 2px;
+  }
+  .fact-val {
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .sheet-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .btn {
+    width: 100%;
+    min-height: 48px;
+    border: 0;
+    border-radius: 14px;
+    padding: 0 16px;
+    font-size: 15px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 120ms ease-out;
+  }
+  .btn:active { transform: scale(.98); }
+  .btn.primary { background: var(--key); color: var(--on-key); }
+  .btn.secondary { background: var(--fill); color: var(--text); }
+
+  /* Quick memo inside sheet */
+  .memo-input {
+    width: 100%;
+    min-height: 76px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--fill);
+    padding: 10px 12px;
+    font-size: 14px;
+    resize: vertical;
+    outline: none;
+    margin-bottom: 10px;
+  }
+  .memo-input:focus { box-shadow: 0 0 0 2px var(--key); }
+
+  /* Ship item with separate fav button */
+  .ship-wrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: var(--r-inner);
+  }
+  .ship-wrap .row {
+    margin: 0;
+    width: auto;
+    flex: 1;
+    padding: 10px 8px;
+  }
+
+  /* Date control & Live seat button */
+  .date-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .date-input {
+    appearance: none;
+    -webkit-appearance: none;
+    border: 0;
+    border-radius: 12px;
+    background: var(--fill);
+    color: var(--text);
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 14px;
+    font-weight: 600;
+    outline: none;
+    flex: 1;
+    min-width: 148px;
+  }
+  .date-input:focus { box-shadow: 0 0 0 2px var(--key); }
+  .batch-btn {
+    border: 0;
+    border-radius: 12px;
+    background: var(--key);
+    color: var(--on-key);
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 120ms ease-out, opacity 120ms ease-out;
+  }
+  .batch-btn:active { transform: scale(.97); }
+  .batch-btn:disabled { opacity: 0.5; cursor: default; }
+  .sub-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--quiet);
+    margin: 8px 0 6px;
+  }
+  .live-btn {
+    border: 0;
+    min-height: 36px;
+    padding: 0 11px;
+    border-radius: 999px;
+    background: var(--fill);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 120ms ease-out, opacity 120ms ease-out;
+  }
+  .live-btn:active { transform: scale(.95); }
+  .live-btn:disabled { opacity: 0.55; cursor: default; }
+  .live-result {
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+</style>
+</head>
+<body>
+
+<!-- Inline icon shelf symbols -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="glyph-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></symbol>
+  <symbol id="glyph-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="glyph-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.8-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3z"/></symbol>
+  <symbol id="glyph-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 1 1 12 0v5l2 2H4l2-2z"/><path d="M10 20a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="glyph-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="glyph-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="glyph-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/></symbol>
+  <symbol id="glyph-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.3 2.3 4.8-5"/></symbol>
+  <symbol id="glyph-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="glyph-map-pin" viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></symbol>
+  <symbol id="glyph-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+</svg>
+
+<div class="app">
+  <header class="top-bar">
+    <div>
+      <h1 class="top-title">
+        <img src="/icon-192.png" alt="" style="border-radius:7px">
+        <span>선상낚시 예약</span>
+      </h1>
+      <p class="top-sub">전국 1,664척 · 2027 쭈갑 오픈 · 내 예약 대기</p>
+    </div>
+    <button class="icon-btn" id="btnFavJump" aria-label="찜한 선사 보기" title="찜한 선사">
+      <svg class="glyph"><use href="#glyph-star"></use></svg>
+    </button>
+  </header>
+
+  <!-- VIEW 1: 내 예약 -->
+  <section class="view active" id="view-home" aria-label="내 예약">
+    <div class="hero">
+      <div class="hero-top">
+        <span class="hero-badge">
+          <svg class="glyph" width="14" height="14"><use href="#glyph-bell"></use></svg>
+          다음 오픈 대기
+        </span>
+        <span class="hero-badge" id="heroDateBadge">12월 31일 10:00</span>
+      </div>
+      <div class="hero-dday" id="heroDday">D-7<span>오천항 독한놈호</span></div>
+      <p class="hero-desc">오전 9시 50분에 미리 알리고 대기 시작 · 2027-09-09 → 10 → 11 → 12일 순(4→3→2명)으로 진행해.</p>
+      <div class="hero-actions">
+        <button class="hero-btn primary" data-open-booking="dokhan">상세 보기</button>
+        <a class="hero-btn ghost" href="https://dokhan.thefishing.kr/index.php?mid=bk&year=2027&month=09&day=09#list" target="_blank" rel="noopener">독한놈호 열기</a>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-num">3</div>
+        <div class="stat-label">걸어 둔 대기</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num" id="statOpenCount">26</div>
+        <div class="stat-label">27년 오픈 확정</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num" id="statFavCount">0</div>
+        <div class="stat-label">찜한 선사</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">걸어 둔 예약 · 알림</h2>
+          <span class="card-meta">자동 대기 중</span>
+        </div>
+        <div class="list" id="myBookingsList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">최근 확인한 출조</h2>
+          <span class="card-meta">12/23 06:35 기준</span>
+        </div>
+        <div class="list" id="recentTripsList"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title">기상 · 물때 바로가기</h2>
+        <span class="card-meta">외부 공식 페이지</span>
+      </div>
+      <div class="list">
+        <a class="row" style="text-decoration:none" href="https://www.weather.go.kr/w/ocean/forecast/short-term.do" target="_blank" rel="noopener">
+          <div class="row-main">
+            <div class="row-title">기상청 해상 단기예보</div>
+            <div class="row-sub">남해 · 서해 · 제주 파고와 풍속</div>
+          </div>
+          <svg class="glyph" style="color:var(--quiet)"><use href="#glyph-chevron-right"></use></svg>
+        </a>
+        <a class="row" style="text-decoration:none" href="https://www.badatime.com/" target="_blank" rel="noopener">
+          <div class="row-main">
+            <div class="row-title">바다타임 물때표</div>
+            <div class="row-sub">항구별 만조 · 간조 · 물때 확인</div>
+          </div>
+          <svg class="glyph" style="color:var(--quiet)"><use href="#glyph-chevron-right"></use></svg>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 2: 오픈 일정 -->
+  <section class="view" id="view-opens" aria-label="오픈 일정">
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title">2027 쭈갑 예약 오픈 일정</h2>
+        <span class="card-meta" id="opensShownCount">26곳</span>
+      </div>
+      <div class="chips" id="openAreaChips">
+        <button class="chip" data-area="전체" aria-pressed="true">전체</button>
+        <button class="chip" data-area="보령권" aria-pressed="false">보령권 (21)</button>
+        <button class="chip" data-area="태안권" aria-pressed="false">태안권 (5)</button>
+        <button class="chip" data-area="찜" aria-pressed="false">찜한 곳</button>
+      </div>
+      <div class="list" id="opensList"></div>
+    </div>
+  </section>
+
+  <!-- VIEW 3: 선박 · 실시간 잔여석 조회 -->
+  <section class="view" id="view-ships" aria-label="선박 조회">
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title">날짜 · 지역별 실시간 잔여석</h2>
+        <span class="card-meta" id="shipsShownCount">1,664척</span>
+      </div>
+      <div class="date-bar">
+        <input class="date-input" id="liveDate" type="date" aria-label="출조 날짜">
+        <button class="batch-btn" id="btnBatchLive">상위 6척 조회</button>
+      </div>
+      <div class="chips" id="quickDateChips">
+        <button class="chip" data-qdate="today" aria-pressed="true">오늘</button>
+        <button class="chip" data-qdate="tomorrow" aria-pressed="false">내일</button>
+        <button class="chip" data-qdate="2026-12-31" aria-pressed="false">12/31</button>
+        <button class="chip" data-qdate="2027-09-11" aria-pressed="false">27/9/11</button>
+      </div>
+      <div class="search-wrap">
+        <svg class="glyph"><use href="#glyph-search"></use></svg>
+        <input class="search-input" id="shipSearch" type="search" placeholder="선사명, 항구, 지역 검색 (예: 녹동, 한빛)" autocomplete="off">
+        <button class="search-clear" id="shipSearchClear" aria-label="검색어 지우기">
+          <svg class="glyph" width="18" height="18"><use href="#glyph-x"></use></svg>
+        </button>
+      </div>
+      <div class="chips" id="platChips">
+        <button class="chip" data-plat="전체" aria-pressed="true">전체</button>
+        <button class="chip" data-plat="선상24" aria-pressed="false">선상24 (1,267)</button>
+        <button class="chip" data-plat="더피싱" aria-pressed="false">더피싱 (397)</button>
+        <button class="chip" data-plat="찜" aria-pressed="false">찜만</button>
+      </div>
+      <div class="sub-label">지역</div>
+      <div class="chips" id="provChips">
+        <button class="chip" data-prov="전체" aria-pressed="true">전지역</button>
+        <button class="chip" data-prov="충남" aria-pressed="false">충남·서해</button>
+        <button class="chip" data-prov="전남" aria-pressed="false">전남</button>
+        <button class="chip" data-prov="전북" aria-pressed="false">전북</button>
+        <button class="chip" data-prov="경남" aria-pressed="false">경남</button>
+        <button class="chip" data-prov="강원" aria-pressed="false">강원</button>
+        <button class="chip" data-prov="인천" aria-pressed="false">인천</button>
+        <button class="chip" data-prov="경기" aria-pressed="false">경기</button>
+        <button class="chip" data-prov="제주" aria-pressed="false">제주</button>
+        <button class="chip" data-prov="경북" aria-pressed="false">경북</button>
+        <button class="chip" data-prov="부산" aria-pressed="false">부산</button>
+      </div>
+      <div id="portFilterWrap" style="display:none">
+        <div class="sub-label" id="portLabel">항구</div>
+        <div class="chips" id="portChips"></div>
+      </div>
+      <div class="list" id="shipsList"></div>
+      <button class="load-more" id="btnLoadMore" style="display:none">더 보기</button>
+    </div>
+  </section>
+</div>
+
+<!-- Bottom Navigation -->
+<nav class="tabbar" aria-label="하단 탭">
+  <div class="tabbar-inner">
+    <button class="tab-btn" data-tab="home" aria-selected="true">
+      <svg class="glyph"><use href="#glyph-check-circle"></use></svg>
+      <span>내 예약</span>
+    </button>
+    <button class="tab-btn" data-tab="opens" aria-selected="false">
+      <svg class="glyph"><use href="#glyph-calendar"></use></svg>
+      <span>오픈 일정</span>
+    </button>
+    <button class="tab-btn" data-tab="ships" aria-selected="false">
+      <svg class="glyph"><use href="#glyph-search"></use></svg>
+      <span>실시간 조회</span>
+    </button>
+  </div>
+</nav>
+
+<!-- Detail Sheet -->
+<div class="backdrop" id="sheetBackdrop" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="sheet" id="sheetCard">
+    <div class="sheet-head">
+      <div>
+        <h3 class="sheet-title" id="sheetTitle">선사 상세</h3>
+        <p class="sheet-sub" id="sheetSub"></p>
+      </div>
+      <button class="icon-btn" id="sheetClose" aria-label="닫기">
+        <svg class="glyph"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <div class="facts" id="sheetFacts"></div>
+    <div id="sheetMemoWrap" style="display:none">
+      <div class="fact-label" style="margin:0 0 6px">내 메모 (자동 저장)</div>
+      <textarea class="memo-input" id="sheetMemo" placeholder="인원, 자리 팁, 입금 계좌 메모 등"></textarea>
+    </div>
+    <div class="sheet-actions" id="sheetActions"></div>
+  </div>
+</div>
+
+<script src="/data.js"></script>
+<script>
+(function() {
+  const VESSELS = window.FISHING_VESSELS || [];
+  const OPENS = window.FISHING_OPENS || [];
+
+  const MY_BOOKINGS = [
+    {
+      id: 'dokhan',
+      ship: '오천항 독한놈호',
+      platform: '더피싱',
+      status: '오픈 대기',
+      tagClass: 'amber',
+      openISO: '2026-12-31T10:00:00+09:00',
+      openLabel: '2026-12-31 10:00 오픈 (09:50 미리 알림)',
+      target: '2027-09-09(목) → 10(금) → 11(토) → 12(일)',
+      party: '4명 → 3명 → 2명 순 시도 (하루 성공 시 중단)',
+      account: '볼트 저장 계정 (로그인 확인됨)',
+      note: '1인 12만원, 22인승. 출항 7일 전 12:00까지 수협 계좌 입금 방식.',
+      url: 'https://dokhan.thefishing.kr/index.php?mid=bk&year=2027&month=09&day=09#list',
+      prompt: '선상낚시 예약 미니앱에서 독한놈호 예약 조건 확인하거나 수정하고 싶어.'
+    },
+    {
+      id: 'akbari',
+      ship: '구매항 악바리호',
+      platform: '선상24',
+      status: '오픈 대기',
+      tagClass: 'blue',
+      openISO: '2027-01-31T21:00:00+09:00',
+      openLabel: '2027-01-31 21:00 오픈 (20:50 미리 알림)',
+      target: '2027-10-09(토) → 10(일) → 11(월)',
+      party: '4명 → 3명 → 2명 순 시도 (하루 성공 시 중단)',
+      account: '카카오 연동 로그인',
+      note: '오픈 10분 전 미리 알리고 로그인 상태 점검 후 21:00 정각 시도.',
+      url: 'https://akbari.sunsang24.com/ship/schedule_fleet/202710',
+      prompt: '선상낚시 예약 미니앱에서 악바리호 예약 조건 확인하거나 수정하고 싶어.'
+    },
+    {
+      id: 'island',
+      ship: '대야도항 아일랜드호',
+      platform: '더피싱',
+      status: '공지 감시',
+      tagClass: 'green',
+      openISO: null,
+      openLabel: '매일 오전 10:00 자동 확인 중',
+      target: '2027년 쭈갑 일정 미정',
+      party: '오픈 공지 올라오면 바로 알림',
+      account: '공지·예약창 감시 등록됨',
+      note: '피싱아일랜드 공지사항 및 2027년 9월 예약창을 매일 확인해.',
+      url: 'http://www.fishingi.net/index.php?mid=bk&year=2027&month=09',
+      prompt: '선상낚시 예약 미니앱의 아일랜드호 2027년 오픈 공지 지금 다시 확인해 줘.'
+    }
+  ];
+
+  const RECENT_TRIPS = [
+    {
+      id: 'hanbit',
+      ship: '녹동항 한빛호',
+      date: '2026-12-31(목) 07:00~15:30',
+      species: '쭈꾸미 · 50,000원',
+      seats: '마감(대기)',
+      tagClass: 'red',
+      note: '12/24 00:57 실시간 재조회 기준 예약마감(대기하기) 전환 확인. 공지: 알쭈꾸미 밴드회원 할인 5만원, 점심 없음(라면·음료 제공).',
+      url: 'https://hanbit.sunsang24.com/mypage/reservation_ready/2057704',
+      prompt: '녹동항 한빛호 12월 31일 취소 자리 나왔는지 다시 확인해 줘.'
+    },
+    {
+      id: 'threestar',
+      ship: '여수 쓰리스타호',
+      date: '2026-12-24(목) 03:30~19:00',
+      species: '심해 갑오징어 · 120,000원',
+      seats: '출항확정 · 4석',
+      tagClass: 'green',
+      note: '12/23 06:35 조회 기준. 전남 앞·먼바다 파고 0.5~1.5m 예보(25일부터 악화).',
+      url: 'https://yongju.sunsang24.com/mypage/reservation_ready/2129442',
+      prompt: '여수 쓰리스타호 오늘(12월 24일) 출조 자리랑 출항 상태 확인해 줘.'
+    },
+    {
+      id: 'healing2',
+      ship: '여수 힐링2호',
+      date: '2026-12-24(목) 04:00~20:00',
+      species: '먼바다 갑오징어 · 100,000원',
+      seats: '8석 남음',
+      tagClass: 'neutral',
+      note: '12/23 06:35 조회 기준. 12/25부터 주꾸미 편성이라 갑오징어 마지막 일정.',
+      url: 'https://hl.sunsang24.com/mypage/reservation_ready/2117881',
+      prompt: '여수 힐링2호 12월 24일 갑오징어 남은 자리 확인해 줘.'
+    }
+  ];
+
+  // State helpers (per-item localStorage keys)
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+  const lsDel = (k) => { try { localStorage.removeItem(k); } catch {} };
+
+  const isFavShip = (n) => lsGet('fav_ship_' + n) === '1';
+  const toggleFavShip = (n) => {
+    const k = 'fav_ship_' + n;
+    if (lsGet(k) === '1') lsDel(k); else lsSet(k, '1');
+    updateFavStat();
+  };
+  const isFavOpen = (id) => lsGet('fav_open_' + id) === '1';
+  const toggleFavOpen = (id) => {
+    const k = 'fav_open_' + id;
+    if (lsGet(k) === '1') lsDel(k); else lsSet(k, '1');
+    updateFavStat();
+  };
+
+  function countFavs() {
+    let c = 0;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if ((k.startsWith('fav_ship_') || k.startsWith('fav_open_')) && localStorage.getItem(k) === '1') c++;
+      }
+    } catch {}
+    return c;
+  }
+  function updateFavStat() {
+    document.getElementById('statFavCount').textContent = countFavs();
+  }
+
+  // D-day calculation (Korea time)
+  function updateDday() {
+    const target = new Date('2026-12-31T00:00:00+09:00');
+    const now = new Date();
+    const kstNow = new Date(now.getTime() + (now.getTimezoneOffset() + 540) * 60000);
+    const kstToday = new Date(kstNow.getFullYear(), kstNow.getMonth(), kstNow.getDate());
+    const tDay = new Date(2026, 11, 31);
+    const diff = Math.round((tDay - kstToday) / 86400000);
+    const el = document.getElementById('heroDday');
+    if (diff > 0) el.innerHTML = 'D-' + diff + '<span>오천항 독한놈호</span>';
+    else if (diff === 0) el.innerHTML = 'D-DAY<span>오천항 독한놈호</span>';
+    else el.innerHTML = '오픈 완료<span>오천항 독한놈호</span>';
+  }
+
+  // Parse sortable key from openAt string
+  function openSortKey(s) {
+    const m = s.match(/(\d{4})-(\d{2})-(\d{2})(?:\s+(\d{2}):(\d{2}))?/);
+    if (m) return `${m[1]}-${m[2]}-${m[3]} ${m[4] || '99'}:${m[5] || '99'}`;
+    if (s.includes('2026-12-20')) return '2026-12-20 20:00';
+    return '9999-99-99 99:99';
+  }
+  const SORTED_OPENS = [...OPENS].sort((a, b) => openSortKey(a.openAt).localeCompare(openSortKey(b.openAt)));
+
+  function esc(str) {
+    return String(str || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // Render View 1: My Bookings & Recent Trips
+  function renderHome() {
+    const mb = document.getElementById('myBookingsList');
+    mb.innerHTML = MY_BOOKINGS.map(b => `
+      <button class="row" data-open-booking="${esc(b.id)}">
+        <div class="row-main">
+          <div class="row-title">
+            <span>${esc(b.ship)}</span>
+            <span class="tag ${esc(b.tagClass)}">${esc(b.status)}</span>
+          </div>
+          <div class="row-sub">${esc(b.openLabel)}<br>${esc(b.target)}</div>
+        </div>
+        <div class="row-right">
+          <svg class="glyph" style="color:var(--quiet)"><use href="#glyph-chevron-right"></use></svg>
+        </div>
+      </button>
+    `).join('');
+
+    const rt = document.getElementById('recentTripsList');
+    rt.innerHTML = RECENT_TRIPS.map(t => `
+      <button class="row" data-open-recent="${esc(t.id)}">
+        <div class="row-main">
+          <div class="row-title">
+            <span>${esc(t.ship)}</span>
+            <span class="tag ${esc(t.tagClass)}">${esc(t.seats)}</span>
+          </div>
+          <div class="row-sub">${esc(t.date)} · ${esc(t.species)}</div>
+        </div>
+        <div class="row-right">
+          <svg class="glyph" style="color:var(--quiet)"><use href="#glyph-chevron-right"></use></svg>
+        </div>
+      </button>
+    `).join('');
+  }
+
+  // Render View 2: Opens
+  let openArea = '전체';
+  function renderOpens() {
+    const filtered = SORTED_OPENS.filter(o => {
+      if (openArea === '전체') return true;
+      if (openArea === '찜') return isFavOpen(o.id);
+      return o.area === openArea;
+    });
+    document.getElementById('opensShownCount').textContent = `${filtered.length}곳`;
+    const list = document.getElementById('opensList');
+    if (!filtered.length) {
+      list.innerHTML = `<div class="empty">${openArea === '찜' ? '아직 찜한 오픈 일정이 없어. 별표를 눌러 담아 둬!' : '해당하는 오픈 일정이 없어.'}</div>`;
+      return;
+    }
+    list.innerHTML = filtered.map(o => {
+      const fav = isFavOpen(o.id);
+      const isDone = o.openAt.includes('오픈 완료') || o.openAt.includes('2026-12-20');
+      const isVIP = o.openAt.includes('VIP');
+      const tagClass = isDone ? 'neutral' : (isVIP ? 'amber' : 'blue');
+      const shortOpen = o.openAt.replace(/\s*\(.*?\)/g, '');
+      return `
+        <div class="ship-wrap">
+          <button class="row" data-open-sched="${esc(o.id)}">
+            <div class="row-main">
+              <div class="row-title">
+                <span>${esc(o.ship)}</span>
+                <span class="tag ${tagClass}">${esc(o.area)}</span>
+              </div>
+              <div class="row-sub">${esc(o.port)} · ${esc(o.platform)}<br>${esc(shortOpen)}</div>
+            </div>
+          </button>
+          <button class="fav-btn ${fav ? 'on' : ''}" data-fav-open="${esc(o.id)}" aria-label="찜하기">
+            <svg class="glyph"><use href="#glyph-star"></use></svg>
+          </button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Render View 3: Vessels + Date/Region/Port + Live availability
+  function kstDateStr(offsetDays) {
+    const now = new Date();
+    const kst = new Date(now.getTime() + (now.getTimezoneOffset() + 540) * 60000);
+    kst.setDate(kst.getDate() + (offsetDays || 0));
+    const y = kst.getFullYear();
+    const m = String(kst.getMonth() + 1).padStart(2, '0');
+    const d = String(kst.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  let liveDate = kstDateStr(0);
+  let shipQuery = '';
+  let shipPlat = '전체';
+  let shipProv = '전체';
+  let shipPort = '전체';
+  let shipLimit = 40;
+  const liveCache = {}; // key: `${liveDate}|${ship.n}` -> result object
+  const liveLoading = {}; // key -> boolean
+
+  const dateInput = document.getElementById('liveDate');
+  dateInput.value = liveDate;
+
+  function renderPortChips() {
+    const wrap = document.getElementById('portFilterWrap');
+    const chips = document.getElementById('portChips');
+    if (shipProv === '전체') {
+      wrap.style.display = 'none';
+      shipPort = '전체';
+      return;
+    }
+    const counts = {};
+    VESSELS.forEach(v => {
+      if (v.pv !== shipProv) return;
+      const p = v.r || '기타';
+      counts[p] = (counts[p] || 0) + 1;
+    });
+    const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    document.getElementById('portLabel').textContent = `${shipProv} 항구 (${entries.length}곳)`;
+    chips.innerHTML = `<button class="chip" data-port="전체" aria-pressed="${shipPort === '전체'}">전체 항구</button>` +
+      entries.map(([p, c]) => `<button class="chip" data-port="${esc(p)}" aria-pressed="${shipPort === p}">${esc(p)} (${c})</button>`).join('');
+    wrap.style.display = 'block';
+  }
+
+  function liveSummaryHTML(v) {
+    const k = `${liveDate}|${v.n}`;
+    if (liveLoading[k]) {
+      return `<div class="live-result"><span class="tag neutral">조회 중...</span></div>`;
+    }
+    const res = liveCache[k];
+    if (!res) return '';
+    if (!res.ok) {
+      return `<div class="live-result"><span class="tag red">${esc(res.error || '조회 실패')}</span></div>`;
+    }
+    const m = res.matched;
+    if (!m) {
+      return `<div class="live-result"><span class="tag neutral">${esc(res.status || '일정 없음')}</span>${res.tide ? `<span style="color:var(--quiet)">${esc(res.tide)}</span>` : ''}</div>`;
+    }
+    let tagClass = 'neutral';
+    let label = m.status || '확인필요';
+    if (m.status === '출항확정') tagClass = m.remain != null ? 'green' : 'green';
+    else if (m.status === '예약가능') tagClass = 'blue';
+    else if (m.status === '마감' || m.status === '기상악화') tagClass = 'red';
+    else if (m.status === '대기' || m.status === '휴항/점검') tagClass = 'amber';
+    if (m.remain != null && m.remain > 0) label = `${m.status === '출항확정' ? '출항확정 · ' : ''}${m.remain}석 남음`;
+    else if (m.remain === 0) label = '마감';
+    const meta = [res.tide, m.species ? m.species.slice(0, 22) : ''].filter(Boolean).join(' · ');
+    return `<div class="live-result"><span class="tag ${tagClass}">${esc(label)}</span>${meta ? `<span style="color:var(--quiet)">${esc(meta)}</span>` : ''}</div>`;
+  }
+
+  async function queryOneShip(n) {
+    const v = VESSELS.find(x => x.n === n);
+    if (!v || !v.u) return;
+    const k = `${liveDate}|${v.n}`;
+    if (liveLoading[k]) return;
+    liveLoading[k] = true;
+    renderShips(false);
+    try {
+      const qs = new URLSearchParams({ date: liveDate, url: v.u, platform: v.p, ship: v.s });
+      const resp = await fetch('api/live?' + qs.toString());
+      liveCache[k] = await resp.json();
+    } catch {
+      liveCache[k] = { ok: false, error: '네트워크 오류' };
+    } finally {
+      delete liveLoading[k];
+      renderShips(false);
+    }
+  }
+
+  async function queryBatchTop() {
+    const list = getFilteredShips().filter(v => v.u).slice(0, 6);
+    if (!list.length) return;
+    const btn = document.getElementById('btnBatchLive');
+    btn.disabled = true;
+    btn.textContent = '조회 중...';
+    list.forEach(v => { liveLoading[`${liveDate}|${v.n}`] = true; });
+    renderShips(false);
+    try {
+      const resp = await fetch('api/live_batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          date: liveDate,
+          items: list.map(v => ({ n: v.n, url: v.u, platform: v.p, ship: v.s }))
+        })
+      });
+      const data = await resp.json();
+      const results = data.results || {};
+      list.forEach(v => {
+        const k = `${liveDate}|${v.n}`;
+        if (results[v.n]) liveCache[k] = results[v.n];
+        else liveCache[k] = { ok: false, error: '응답 없음' };
+      });
+    } catch {
+      list.forEach(v => {
+        liveCache[`${liveDate}|${v.n}`] = { ok: false, error: '조회 실패' };
+      });
+    } finally {
+      list.forEach(v => { delete liveLoading[`${liveDate}|${v.n}`]; });
+      btn.disabled = false;
+      btn.textContent = '상위 6척 조회';
+      renderShips(false);
+    }
+  }
+
+  function getFilteredShips() {
+    const q = shipQuery.trim().toLowerCase();
+    return VESSELS.filter(v => {
+      if (shipPlat === '찜' && !isFavShip(v.n)) return false;
+      if (shipPlat !== '전체' && shipPlat !== '찜' && v.p !== shipPlat) return false;
+      if (shipProv !== '전체' && v.pv !== shipProv) return false;
+      if (shipPort !== '전체' && v.r !== shipPort) return false;
+      if (q) {
+        const hay = (v.s + ' ' + v.r + ' ' + v.p).toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderShips(resetLimit) {
+    if (resetLimit) shipLimit = 40;
+    const filtered = getFilteredShips();
+    document.getElementById('shipsShownCount').textContent = `${filtered.length.toLocaleString()}척`;
+    const list = document.getElementById('shipsList');
+    const slice = filtered.slice(0, shipLimit);
+    if (!slice.length) {
+      list.innerHTML = `<div class="empty">${shipPlat === '찜' ? '아직 찜한 선사가 없어. 별표를 눌러 즐겨찾기 해 둬!' : '검색 결과가 없어. 다른 키워드로 찾아볼까?'}</div>`;
+      document.getElementById('btnLoadMore').style.display = 'none';
+      return;
+    }
+    list.innerHTML = slice.map(v => {
+      const fav = isFavShip(v.n);
+      const k = `${liveDate}|${v.n}`;
+      const busy = !!liveLoading[k];
+      return `
+        <div class="ship-wrap">
+          <button class="row" data-open-ship="${esc(v.n)}">
+            <div class="row-main">
+              <div class="row-title">
+                <span>${esc(v.s)}</span>
+                <span class="tag ${v.p === '선상24' ? 'blue' : 'amber'}">${esc(v.p)}</span>
+              </div>
+              <div class="row-sub">${esc(v.r)}</div>
+              ${liveSummaryHTML(v)}
+            </div>
+          </button>
+          <button class="live-btn" data-check-live="${esc(v.n)}" ${busy ? 'disabled' : ''}>${busy ? '조회중' : '잔여석'}</button>
+          <button class="fav-btn ${fav ? 'on' : ''}" data-fav-ship="${esc(v.n)}" aria-label="찜하기">
+            <svg class="glyph"><use href="#glyph-star"></use></svg>
+          </button>
+        </div>
+      `;
+    }).join('');
+    const btnMore = document.getElementById('btnLoadMore');
+    if (filtered.length > shipLimit) {
+      btnMore.style.display = 'block';
+      btnMore.textContent = `더 보기 (${(filtered.length - shipLimit).toLocaleString()}척 남음)`;
+    } else {
+      btnMore.style.display = 'none';
+    }
+  }
+
+  // Sheet modal
+  const backdrop = document.getElementById('sheetBackdrop');
+  const sTitle = document.getElementById('sheetTitle');
+  const sSub = document.getElementById('sheetSub');
+  const sFacts = document.getElementById('sheetFacts');
+  const sActions = document.getElementById('sheetActions');
+  const sMemoWrap = document.getElementById('sheetMemoWrap');
+  const sMemo = document.getElementById('sheetMemo');
+  let currentMemoKey = null;
+
+  function openSheet({ title, sub, facts, url, promptText, memoKey }) {
+    sTitle.textContent = title;
+    sSub.textContent = sub || '';
+    sFacts.innerHTML = facts.map(([k, v]) => `
+      <div>
+        <div class="fact-label">${esc(k)}</div>
+        <div class="fact-val">${esc(v)}</div>
+      </div>
+    `).join('');
+
+    currentMemoKey = memoKey || null;
+    if (currentMemoKey) {
+      sMemoWrap.style.display = 'block';
+      sMemo.value = lsGet(currentMemoKey) || '';
+    } else {
+      sMemoWrap.style.display = 'none';
+      sMemo.value = '';
+    }
+
+    const acts = [];
+    if (url && /^https?:\/\//.test(url)) {
+      acts.push(`<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener"><svg class="glyph" width="18" height="18"><use href="#glyph-link"></use></svg><span>예약 · 홈페이지 열기</span></a>`);
+    }
+    sActions.innerHTML = acts.join('');
+    backdrop.classList.add('open');
+  }
+  function closeSheet() {
+    backdrop.classList.remove('open');
+    currentMemoKey = null;
+  }
+  document.getElementById('sheetClose').addEventListener('click', closeSheet);
+  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeSheet(); });
+  sMemo.addEventListener('input', () => {
+    if (!currentMemoKey) return;
+    if (sMemo.value.trim()) lsSet(currentMemoKey, sMemo.value);
+    else lsDel(currentMemoKey);
+  });
+
+  // Tab switching
+  function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.setAttribute('aria-selected', b.dataset.tab === tab ? 'true' : 'false');
+    });
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('view-' + tab).classList.add('active');
+    try { sessionStorage.setItem('active_tab', tab); } catch {}
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.addEventListener('click', () => switchTab(b.dataset.tab));
+  });
+
+  // Quick jump to favorites
+  document.getElementById('btnFavJump').addEventListener('click', () => {
+    switchTab('ships');
+    shipPlat = '찜';
+    shipProv = '전체';
+    shipPort = '전체';
+    renderPortChips();
+    document.querySelectorAll('#platChips .chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.plat === '찜' ? 'true' : 'false'));
+    document.querySelectorAll('#provChips .chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.prov === '전체' ? 'true' : 'false'));
+    renderShips(true);
+  });
+
+  // Delegated clicks
+  document.body.addEventListener('click', (e) => {
+    const liveBtn = e.target.closest('[data-check-live]');
+    if (liveBtn) {
+      e.stopPropagation();
+      queryOneShip(liveBtn.dataset.checkLive);
+      return;
+    }
+    const favShipBtn = e.target.closest('[data-fav-ship]');
+    if (favShipBtn) {
+      e.stopPropagation();
+      toggleFavShip(favShipBtn.dataset.favShip);
+      renderShips(false);
+      return;
+    }
+    const favOpenBtn = e.target.closest('[data-fav-open]');
+    if (favOpenBtn) {
+      e.stopPropagation();
+      toggleFavOpen(favOpenBtn.dataset.favOpen);
+      renderOpens();
+      return;
+    }
+    const bk = e.target.closest('[data-open-booking]');
+    if (bk) {
+      const b = MY_BOOKINGS.find(x => x.id === bk.dataset.openBooking);
+      if (b) openSheet({
+        title: b.ship,
+        sub: `${b.platform} · ${b.status}`,
+        facts: [
+          ['오픈 · 알림', b.openLabel],
+          ['목표 날짜', b.target],
+          ['인원 우선순위', b.party],
+          ['계정 상태', b.account],
+          ['메모', b.note]
+        ],
+        url: b.url,
+        promptText: b.prompt,
+        memoKey: 'memo_booking_' + b.id
+      });
+      return;
+    }
+    const rt = e.target.closest('[data-open-recent]');
+    if (rt) {
+      const t = RECENT_TRIPS.find(x => x.id === rt.dataset.openRecent);
+      if (t) openSheet({
+        title: t.ship,
+        sub: t.species,
+        facts: [
+          ['출조 일시', t.date],
+          ['잔여석(조회 기준)', t.seats],
+          ['안내', t.note]
+        ],
+        url: t.url,
+        promptText: t.prompt,
+        memoKey: 'memo_recent_' + t.id
+      });
+      return;
+    }
+    const sc = e.target.closest('[data-open-sched]');
+    if (sc) {
+      const o = SORTED_OPENS.find(x => x.id === sc.dataset.openSched);
+      if (o) openSheet({
+        title: o.ship,
+        sub: `${o.area} · ${o.port} · ${o.platform}`,
+        facts: [
+          ['오픈 일시', o.openAt],
+          ['공지 요지', o.note]
+        ],
+        url: o.url,
+        promptText: `${o.port} ${o.ship} 2027년 쭈갑 오픈 일정 자세히 확인하고 예약 대기 걸지 알려 줄게.`,
+        memoKey: 'memo_open_' + o.id
+      });
+      return;
+    }
+    const sh = e.target.closest('[data-open-ship]');
+    if (sh) {
+      const v = VESSELS.find(x => x.n === sh.dataset.openShip);
+      if (v) {
+        const res = liveCache[`${liveDate}|${v.n}`];
+        const facts = [
+          ['조회 날짜', liveDate],
+          ['항구 / 지역', v.r],
+          ['예약 플랫폼', v.p],
+        ];
+        let targetUrl = v.u;
+        if (res && res.ok) {
+          if (res.tide) facts.push(['물때', res.tide]);
+          if (res.matched) {
+            const m = res.matched;
+            facts.push(['실시간 상태', `${m.status}${m.remain != null ? ` (${m.remain}석 남음)` : ''}`]);
+            if (m.species) facts.push(['어종 / 공지', m.species]);
+            if (m.book_url) targetUrl = m.book_url;
+          } else {
+            facts.push(['실시간 상태', res.status || '일정 없음']);
+          }
+          if (res.checked_at) facts.push(['조회 시각', `${res.checked_at} KST${res.cached ? ' (캐시)' : ''}`]);
+        } else if (res && !res.ok) {
+          facts.push(['실시간 상태', res.error || '조회 실패']);
+        }
+        facts.push(['홈페이지', v.u || '주소 없음']);
+        openSheet({
+          title: v.s,
+          sub: `${v.r} · ${v.p}`,
+          facts,
+          url: targetUrl,
+          promptText: `${v.r} ${v.s} ${liveDate} 출조 잔여석이랑 예약 조건 확인해 줘.`,
+          memoKey: 'memo_ship_' + v.n
+        });
+      }
+      return;
+    }
+  });
+
+  // Filters
+  document.getElementById('openAreaChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('.chip');
+    if (!btn) return;
+    openArea = btn.dataset.area;
+    document.querySelectorAll('#openAreaChips .chip').forEach(c => c.setAttribute('aria-pressed', c === btn ? 'true' : 'false'));
+    renderOpens();
+  });
+  document.getElementById('platChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('.chip');
+    if (!btn) return;
+    shipPlat = btn.dataset.plat;
+    document.querySelectorAll('#platChips .chip').forEach(c => c.setAttribute('aria-pressed', c === btn ? 'true' : 'false'));
+    renderShips(true);
+  });
+  document.getElementById('provChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('.chip');
+    if (!btn) return;
+    shipProv = btn.dataset.prov;
+    shipPort = '전체';
+    document.querySelectorAll('#provChips .chip').forEach(c => c.setAttribute('aria-pressed', c === btn ? 'true' : 'false'));
+    renderPortChips();
+    renderShips(true);
+  });
+  document.getElementById('portChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('.chip');
+    if (!btn) return;
+    shipPort = btn.dataset.port;
+    document.querySelectorAll('#portChips .chip').forEach(c => c.setAttribute('aria-pressed', c === btn ? 'true' : 'false'));
+    renderShips(true);
+  });
+  dateInput.addEventListener('change', () => {
+    if (dateInput.value) {
+      liveDate = dateInput.value;
+      document.querySelectorAll('#quickDateChips .chip').forEach(c => c.setAttribute('aria-pressed', 'false'));
+      renderShips(false);
+    }
+  });
+  document.getElementById('quickDateChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('.chip');
+    if (!btn) return;
+    const q = btn.dataset.qdate;
+    liveDate = q === 'today' ? kstDateStr(0) : (q === 'tomorrow' ? kstDateStr(1) : q);
+    dateInput.value = liveDate;
+    document.querySelectorAll('#quickDateChips .chip').forEach(c => c.setAttribute('aria-pressed', c === btn ? 'true' : 'false'));
+    renderShips(false);
+  });
+  document.getElementById('btnBatchLive').addEventListener('click', queryBatchTop);
+
+  const searchInput = document.getElementById('shipSearch');
+  const searchClear = document.getElementById('shipSearchClear');
+  let searchTimer = null;
+  searchInput.addEventListener('input', () => {
+    shipQuery = searchInput.value;
+    searchClear.classList.toggle('show', shipQuery.length > 0);
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => renderShips(true), 120);
+  });
+  searchClear.addEventListener('click', () => {
+    searchInput.value = '';
+    shipQuery = '';
+    searchClear.classList.remove('show');
+    renderShips(true);
+    searchInput.focus();
+  });
+  document.getElementById('btnLoadMore').addEventListener('click', () => {
+    shipLimit += 60;
+    renderShips(false);
+  });
+
+  // Init
+  updateDday();
+  updateFavStat();
+  renderHome();
+  renderOpens();
+  renderShips(true);
+
+  try {
+    const savedTab = sessionStorage.getItem('active_tab');
+    if (savedTab && ['home', 'opens', 'ships'].includes(savedTab)) switchTab(savedTab);
+  } catch {}
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "name": "선상낚시 예약",
+  "short_name": "선상낚시",
+  "description": "전국 1,664척 선박 검색 · 2027 쭈갑 오픈 일정 · 실시간 잔여석 조회",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6F7F9",
+  "theme_color": "#103470",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
