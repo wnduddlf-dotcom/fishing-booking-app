@@ -876,6 +876,14 @@
         <div class="sub-label" id="portLabel">항구</div>
         <div class="chips" id="portChips"></div>
       </div>
+      <div class="sub-label">어종</div>
+      <div class="chips" id="speciesChips">
+        <button class="chip" data-species="전체" aria-pressed="true">전체</button>
+        <button class="chip" data-species="쭈꾸미" aria-pressed="false">쭈꾸미</button>
+        <button class="chip" data-species="갑오징어" aria-pressed="false">갑오징어</button>
+        <button class="chip" data-species="문어" aria-pressed="false">문어</button>
+        <button class="chip" data-species="낙지" aria-pressed="false">낙지</button>
+      </div>
       <div class="list" id="shipsList"></div>
       <button class="load-more" id="btnLoadMore" style="display:none">더 보기</button>
     </div>
@@ -1160,7 +1168,26 @@
   let shipPlat = '전체';
   let shipProv = '전체';
   let shipPort = '전체';
+  let shipSpecies = '전체';
   let shipLimit = 40;
+
+  const SPECIES_REGEX = {
+    '쭈꾸미': /쭈꾸미|주꾸미|쭈갑|쭈\/갑|알쭈/,
+    '갑오징어': /갑오징어|갑오|쭈갑|쭈\/갑|심해갑/,
+    '문어': /문어|피문어|돌문어|대문어/,
+    '낙지': /낙지/
+  };
+
+  function matchesSpeciesCache(v, sp) {
+    if (sp === '전체') return true;
+    const rx = SPECIES_REGEX[sp];
+    if (!rx) return true;
+    const res = liveCache[`${liveDate}|${v.n}`];
+    if (!res) return true; // keep unqueried ships visible until auto-live checks them
+    if (!res.ok || !res.matched) return false;
+    const hay = `${res.matched.species || ''} ${res.matched.name || ''}`;
+    return rx.test(hay);
+  }
   const liveCache = {}; // key: `${liveDate}|${ship.n}` -> result object
   const liveLoading = {}; // key -> boolean
 
@@ -1346,6 +1373,7 @@
         const hay = (v.s + ' ' + v.r + ' ' + v.p).toLowerCase();
         if (!hay.includes(q)) return false;
       }
+      if (!matchesSpeciesCache(v, shipSpecies)) return false;
       return true;
     });
   }
@@ -1353,7 +1381,16 @@
   function renderShips(resetLimit, skipAuto) {
     if (resetLimit) shipLimit = 40;
     const filtered = getFilteredShips();
-    document.getElementById('shipsShownCount').textContent = `${filtered.length.toLocaleString()}척`;
+    const countEl = document.getElementById('shipsShownCount');
+    if (shipSpecies !== '전체') {
+      const hitCount = filtered.filter(v => {
+        const r = liveCache[`${liveDate}|${v.n}`];
+        return r && r.ok && r.matched;
+      }).length;
+      countEl.textContent = hitCount ? `${shipSpecies} ${hitCount}척 확인 · 총 ${filtered.length.toLocaleString()}척` : `${filtered.length.toLocaleString()}척 (${shipSpecies})`;
+    } else {
+      countEl.textContent = `${filtered.length.toLocaleString()}척`;
+    }
     const list = document.getElementById('shipsList');
     const slice = filtered.slice(0, shipLimit);
     if (!slice.length) {
@@ -1615,6 +1652,13 @@
     if (!btn) return;
     shipPort = btn.dataset.port;
     document.querySelectorAll('#portChips .chip').forEach(c => c.setAttribute('aria-pressed', c === btn ? 'true' : 'false'));
+    renderShips(true);
+  });
+  document.getElementById('speciesChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('.chip');
+    if (!btn) return;
+    shipSpecies = btn.dataset.species;
+    document.querySelectorAll('#speciesChips .chip').forEach(c => c.setAttribute('aria-pressed', c === btn ? 'true' : 'false'));
     renderShips(true);
   });
   dateInput.addEventListener('change', () => {

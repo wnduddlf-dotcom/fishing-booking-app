@@ -100,23 +100,29 @@ def norm_ship_name(s):
 def extract_price(text):
     if not text:
         return None
+    # Remove common rental/accessory/deposit phrases so gear rental fees (e.g. 전동릴 대여 2만원) aren't picked as boat fare
+    cleaned = re.sub(
+        r"(?:전동릴|릴|로드|낚싯대|낚시대|장비|대여|렌탈|채비|미끼|주차|보증금|구명조끼|아이스박스|얼음|컵라면|점심|중식|식사|도시락|에기|봉돌|추가|어린이|여성|초등|학생)[^0-9]{0,10}(?:\d{1,2}(?:\.\d)?\s*만\s*(?:\d\s*천\s*)?원?|\d{1,3},\d{3}\s*원?)",
+        " ",
+        text,
+    )
     # 1) e.g. "9만5천원", "12만 5천원"
-    m = re.search(r"(\d{1,2})\s*만\s*(\d)\s*천\s*원?", text)
+    m = re.search(r"(\d{1,2})\s*만\s*(\d)\s*천\s*원?", cleaned)
     if m:
         val = int(m.group(1)) * 10000 + int(m.group(2)) * 1000
-        if 15000 <= val <= 1000000:
+        if 30000 <= val <= 1000000:
             return val
     # 2) e.g. "9.5만원", "12만원"
-    m = re.search(r"(\d{1,2}(?:\.\d)?)\s*만\s*원", text)
+    m = re.search(r"(\d{1,2}(?:\.\d)?)\s*만\s*원", cleaned)
     if m:
         val = int(round(float(m.group(1)) * 10000))
-        if 15000 <= val <= 1000000:
+        if 30000 <= val <= 1000000:
             return val
     # 3) e.g. "120,000원", "50,000 원"
     vals = []
-    for raw in re.findall(r"(\d{2,3},\d{3})\s*원", text):
+    for raw in re.findall(r"(\d{2,3},\d{3})\s*원", cleaned):
         v = int(raw.replace(",", ""))
-        if 15000 <= v <= 1000000:
+        if 30000 <= v <= 1000000:
             vals.append(v)
     if vals:
         return vals[0]
@@ -317,7 +323,7 @@ def fetch_one(url, date_str, platform, ship_name=""):
         return {"ok": False, "error": "날짜 형식 오류", "url": base}
 
     is_ss = platform == "선상24" or "sunsang24.com" in base
-    key = f"v2|{base}|{date_str}|{'ss' if is_ss else 'tf'}"
+    key = f"v3|{base}|{date_str}|{'ss' if is_ss else 'tf'}"
     headers = {"User-Agent": UA, "Accept-Language": "ko-KR,ko;q=0.9"}
     res = cache_get(key)
     if res is None:
@@ -367,7 +373,7 @@ def fetch_one(url, date_str, platform, ship_name=""):
         if matched is None and len(units) == 1:
             matched = units[0]
 
-    if matched is not None and is_ss and matched.get("price") is None:
+    if matched is not None and is_ss and (matched.get("price") is None or matched.get("price", 0) < 40000):
         burl = matched.get("book_url") or ""
         p = fetch_ss_ready_price(burl, headers)
         if p is not None:
