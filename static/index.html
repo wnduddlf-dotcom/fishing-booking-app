@@ -664,6 +664,21 @@
     white-space: nowrap;
     padding: 0 2px;
   }
+  .port-select {
+    width: 100%;
+    height: 42px;
+    padding: 0 36px 0 12px;
+    margin-bottom: 10px;
+    border-radius: 12px;
+    border: 1px solid rgba(128,128,128,0.28);
+    background: var(--card, #fff) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;
+    color: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+  }
   .live-btn {
     border: 0;
     min-height: 36px;
@@ -872,9 +887,9 @@
         <button class="chip" data-prov="경북" aria-pressed="false">경북</button>
         <button class="chip" data-prov="부산" aria-pressed="false">부산</button>
       </div>
-      <div id="portFilterWrap" style="display:none">
-        <div class="sub-label" id="portLabel">항구</div>
-        <div class="chips" id="portChips"></div>
+      <div id="portFilterWrap">
+        <div class="sub-label" id="portLabel">항구 선택</div>
+        <select id="portSelect" class="port-select" aria-label="항구 선택"></select>
       </div>
       <div class="sub-label">어종</div>
       <div class="chips" id="speciesChips">
@@ -1198,22 +1213,21 @@
 
   function renderPortChips() {
     const wrap = document.getElementById('portFilterWrap');
-    const chips = document.getElementById('portChips');
-    if (shipProv === '전체') {
-      wrap.style.display = 'none';
-      shipPort = '전체';
-      return;
-    }
+    const sel = document.getElementById('portSelect');
     const counts = {};
+    let total = 0;
     VESSELS.forEach(v => {
-      if (v.pv !== shipProv) return;
+      if (shipProv !== '전체' && v.pv !== shipProv) return;
       const p = v.r || '기타';
       counts[p] = (counts[p] || 0) + 1;
+      total += 1;
     });
     const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-    document.getElementById('portLabel').textContent = `${shipProv} 항구 (${entries.length}곳)`;
-    chips.innerHTML = `<button class="chip" data-port="전체" aria-pressed="${shipPort === '전체'}">전체 항구</button>` +
-      entries.map(([p, c]) => `<button class="chip" data-port="${esc(p)}" aria-pressed="${shipPort === p}">${esc(p)} (${c})</button>`).join('');
+    const scopeLabel = shipProv === '전체' ? '전국' : shipProv;
+    document.getElementById('portLabel').textContent = `${scopeLabel} 항구 선택 (${entries.length}곳)`;
+    if (shipPort !== '전체' && !counts[shipPort]) shipPort = '전체';
+    sel.innerHTML = `<option value="전체"${shipPort === '전체' ? ' selected' : ''}>전체 항구 (${total}척)</option>` +
+      entries.map(([p, c]) => `<option value="${esc(p)}"${shipPort === p ? ' selected' : ''}>${esc(p)} (${c}척)</option>`).join('');
     wrap.style.display = 'block';
   }
 
@@ -1661,11 +1675,8 @@
     renderPortChips();
     renderShips(true);
   });
-  document.getElementById('portChips').addEventListener('click', (e) => {
-    const btn = e.target.closest('.chip');
-    if (!btn) return;
-    shipPort = btn.dataset.port;
-    document.querySelectorAll('#portChips .chip').forEach(c => c.setAttribute('aria-pressed', c === btn ? 'true' : 'false'));
+  document.getElementById('portSelect').addEventListener('change', (e) => {
+    shipPort = e.target.value;
     renderShips(true);
   });
   document.getElementById('speciesChips').addEventListener('click', (e) => {
@@ -1719,6 +1730,7 @@
   updateFavStat();
   renderHome();
   renderOpens();
+  renderPortChips();
   renderShips(true);
 
   try {
