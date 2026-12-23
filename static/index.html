@@ -650,6 +650,20 @@
     color: var(--quiet);
     margin: 8px 0 6px;
   }
+  .live-side {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .price-pill {
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--quiet);
+    white-space: nowrap;
+    padding: 0 2px;
+  }
   .live-btn {
     border: 0;
     min-height: 36px;
@@ -1174,6 +1188,13 @@
     wrap.style.display = 'block';
   }
 
+  function fmtPrice(p) {
+    if (!p || typeof p !== 'number') return '';
+    if (p % 10000 === 0) return `${p / 10000}만원`;
+    if (p % 5000 === 0) return `${(p / 10000).toFixed(1)}만원`;
+    return `${p.toLocaleString()}원`;
+  }
+
   function liveSummaryHTML(v) {
     const k = `${liveDate}|${v.n}`;
     if (liveLoading[k]) {
@@ -1196,7 +1217,8 @@
     else if (m.status === '대기' || m.status === '휴항/점검') tagClass = 'amber';
     if (m.remain != null && m.remain > 0) label = `${m.status === '출항확정' ? '출항확정 · ' : ''}${m.remain}석 남음`;
     else if (m.remain === 0) label = '마감';
-    const meta = [res.tide, m.species ? m.species.slice(0, 22) : ''].filter(Boolean).join(' · ');
+    const priceTxt = fmtPrice(m.price);
+    const meta = [priceTxt, res.tide, m.species ? m.species.slice(0, 22) : ''].filter(Boolean).join(' · ');
     return `<div class="live-result"><span class="tag ${tagClass}">${esc(label)}</span>${meta ? `<span style="color:var(--quiet)">${esc(meta)}</span>` : ''}</div>`;
   }
 
@@ -1342,6 +1364,8 @@
     list.innerHTML = slice.map(v => {
       const fav = isFavShip(v.n);
       const b = liveBtnInfo(v);
+      const cached = liveCache[`${liveDate}|${v.n}`];
+      const priceTxt = (cached && cached.ok && cached.matched && cached.matched.price) ? fmtPrice(cached.matched.price) : '';
       return `
         <div class="ship-wrap">
           <button class="row" data-open-ship="${esc(v.n)}">
@@ -1354,7 +1378,10 @@
               ${liveSummaryHTML(v)}
             </div>
           </button>
-          <button class="live-btn ${b.cls}" data-check-live="${esc(v.n)}" ${b.disabled ? 'disabled' : ''}>${esc(b.text)}</button>
+          <div class="live-side">
+            ${priceTxt ? `<span class="price-pill">${esc(priceTxt)}</span>` : ''}
+            <button class="live-btn ${b.cls}" data-check-live="${esc(v.n)}" ${b.disabled ? 'disabled' : ''}>${esc(b.text)}</button>
+          </div>
           <button class="fav-btn ${fav ? 'on' : ''}" data-fav-ship="${esc(v.n)}" aria-label="찜하기">
             <svg class="glyph"><use href="#glyph-star"></use></svg>
           </button>

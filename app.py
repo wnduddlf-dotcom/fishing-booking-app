@@ -97,6 +97,55 @@ def norm_ship_name(s):
     return re.sub(r"[\s()·\-호]+", "", (s or "").lower())
 
 
+def extract_price(text):
+    if not text:
+        return None
+    # 1) e.g. "9만5천원", "12만 5천원"
+    m = re.search(r"(\d{1,2})\s*만\s*(\d)\s*천\s*원?", text)
+    if m:
+        val = int(m.group(1)) * 10000 + int(m.group(2)) * 1000
+        if 15000 <= val <= 1000000:
+            return val
+    # 2) e.g. "9.5만원", "12만원"
+    m = re.search(r"(\d{1,2}(?:\.\d)?)\s*만\s*원", text)
+    if m:
+        val = int(round(float(m.group(1)) * 10000))
+        if 15000 <= val <= 1000000:
+            return val
+    # 3) e.g. "120,000원", "50,000 원"
+    vals = []
+    for raw in re.findall(r"(\d{2,3},\d{3})\s*원", text):
+        v = int(raw.replace(",", ""))
+        if 15000 <= v <= 1000000:
+            vals.append(v)
+    if vals:
+        return vals[0]
+    return None
+
+
+def fetch_ss_ready_price(book_url, headers):
+    if not book_url or "/mypage/reservation_ready/" not in book_url:
+        return None
+    try:
+        r = requests.get(book_url, headers=headers, timeout=3.5)
+        r.encoding = "utf-8"
+        if r.status_code != 200:
+            return None
+        txt = strip_tags(r.text)
+        # Prefer explicit fare labels on reservation_ready page
+        for pat in (
+            r"(?:승선료|선비|요금|1인(?:기준)?|참가비|이용요금)\s*[:：]?\s*(\d{2,3},\d{3})\s*원",
+            r"(\d{2,3},\d{3})\s*원",
+        ):
+            for raw in re.findall(pat, txt):
+                v = int(raw.replace(",", ""))
+                if 20000 <= v <= 1000000:
+                    return v
+    except Exception:
+        pass
+    return None
+
+
 def parse_sunsang24(html_text, target_date, base_url):
     marker = f'id="d{target_date}"'
     start = html_text.find(marker)
@@ -160,12 +209,14 @@ def parse_sunsang24(html_text, target_date, base_url):
             species = m_fish.group(1) if m_fish else ""
 
         book_url = f"{base_url}/mypage/reservation_ready/{sno}" if sno and sno != "0" else f"{base_url}/ship/schedule_fleet/{target_date[:7].replace('-', '')}"
+        price = extract_price(plain)
         units.append({
             "name": name,
             "status": status,
             "remain": remain,
             "reserved": reserved,
             "species": species,
+            "price": price,
             "schedule_no": sno,
             "book_url": book_url,
         })
@@ -238,12 +289,14 @@ def parse_thefishing(html_text, target_date, base_url):
         if m_pop:
             book_url = urljoin(base_url + "/", m_pop.group(1))
 
+        price = extract_price(c0 + " " + c1 + " " + c2)
         units.append({
             "name": ship_name,
             "status": status,
             "remain": remain,
             "reserved": None,
             "species": c1[:60],
+            "price": price,
             "schedule_no": "",
             "book_url": book_url,
         })
@@ -264,10 +317,10 @@ def fetch_one(url, date_str, platform, ship_name=""):
         return {"ok": False, "error": "날짜 형식 오류", "url": base}
 
     is_ss = platform == "선상24" or "sunsang24.com" in base
-    key = f"{base}|{date_str}|{'ss' if is_ss else 'tf'}"
+    key = f"v2|{base}|{date_str}|{'ss' if is_ss else 'tf'}"
+    headers = {"User-Agent": UA, "Accept-Language": "ko-KR,ko;q=0.9"}
     res = cache_get(key)
     if res is None:
-        headers = {"User-Agent": UA, "Accept-Language": "ko-KR,ko;q=0.9"}
         try:
             if is_ss:
                 ym = date_str[:7].replace("-", "")
@@ -313,6 +366,14 @@ def fetch_one(url, date_str, platform, ship_name=""):
                 break
         if matched is None and len(units) == 1:
             matched = units[0]
+
+    if matched is not None and is_ss and matched.get("price") is None:
+        burl = matched.get("book_url") or ""
+        p = fetch_ss_ready_price(burl, headers)
+        if p is not None:
+            matched["price"] = p
+            if res.get("ok"):
+                cache_set(key, res)
 
     out = dict(res)
     out["url"] = base
